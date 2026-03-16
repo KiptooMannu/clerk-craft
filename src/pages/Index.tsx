@@ -5,6 +5,7 @@ import { processExcelData, type ClerkReport } from "@/lib/clerk-processor";
 import DataTable from "@/components/DataTable";
 import PerformanceCard from "@/components/PerformanceCard";
 import { toast } from "sonner";
+import { generateReportPDF, generatePerformancePDF } from "@/lib/pdf-generator";
 
 const Index = () => {
   const [data, setData] = useState<ClerkReport[]>([]);
