@@ -10,46 +10,105 @@ export interface ClerkReport {
 }
 
 export const extractClerkName = (rawString: string): string => {
-  if (!rawString || typeof rawString !== "string") return "Unknown";
+  if (!rawString || typeof rawString !== "string") return "";
   const parts = rawString.split("/");
-  return parts[parts.length - 1].trim() || "Unknown";
+  return parts[parts.length - 1].trim() || "";
+};
+
+/** Parse a number that may have commas, parentheses for negatives, or % signs */
+const parseNum = (val: any): number => {
+  if (val == null || val === "") return 0;
+  let s = String(val).replace(/%/g, "").replace(/,/g, "").trim();
+  // Handle parenthesized negatives: (112.60) -> -112.60
+  const parenMatch = s.match(/^\((.+)\)$/);
+  if (parenMatch) s = "-" + parenMatch[1];
+  const n = parseFloat(s);
+  return isNaN(n) ? 0 : n;
+};
+
+/** Find a value from a row by trying multiple possible column name variations */
+const getCol = (row: any, candidates: string[]): any => {
+  for (const c of candidates) {
+    if (row[c] !== undefined && row[c] !== null) return row[c];
+  }
+  // Try case-insensitive match
+  const keys = Object.keys(row);
+  for (const c of candidates) {
+    const found = keys.find((k) => k.toLowerCase().trim() === c.toLowerCase().trim());
+    if (found && row[found] !== undefined) return row[found];
+  }
+  return undefined;
 };
 
 export const processExcelData = (raw: any[]): ClerkReport[] => {
-  const map = new Map<string, { factoryKg: number; fieldKg: number; varianceKg: number; loss: number; gain: number; leafQuality: string }>();
+  const map = new Map<string, { factoryKg: number; fieldKg: number; varianceKg: number; leafQuality: number[] }>();
+
+  // Log first row keys for debugging
+  if (raw.length > 0) {
+    console.log("Excel columns detected:", Object.keys(raw[0]));
+  }
 
   raw.forEach((row) => {
-    // Try common column name variations
-    const clerkCol = row["Clerk Name"] || row["clerk name"] || row["CLERK NAME"] || row["Clerk"] || "";
-    const clerkName = extractClerkName(String(clerkCol));
+    // Get the clerk/vehicle column
+    const clerkCol = getCol(row, [
+      "Vehicle/Driver/Clerk",
+      "vehicle/driver/clerk",
+      "Clerk Name",
+      "clerk name",
+      "Clerk",
+    ]);
+
+    const clerkStr = String(clerkCol || "").trim();
+
+    // Skip summary rows, empty rows, and sub-total rows
+    if (!clerkStr || clerkStr.toLowerCase().includes("sub-total") || clerkStr.toLowerCase().includes("today's summary") || clerkStr.toLowerCase() === "undefined") {
+      return;
+    }
+
+    const clerkName = extractClerkName(clerkStr);
+    if (!clerkName) return;
+
+    const fieldKg = parseNum(getCol(row, ["Field Kgs", "Field Kg", "field kgs", "FIELD KGS"]));
+    const factoryKg = parseNum(getCol(row, ["Factory Kgs", "Factory Kg", "factory kgs", "FACTORY KGS"]));
+    const varianceKg = parseNum(getCol(row, ["Var Kgs", "Variance Kg", "var kgs", "VAR KGS"]));
+    const lcPercent = parseNum(getCol(row, ["LC %", "LC%", "Leaf Quality", "leaf quality", "lc %"]));
+
+    // Skip rows with no meaningful data (empty runs)
+    if (fieldKg === 0 && factoryKg === 0) return;
 
     const existing = map.get(clerkName) || {
       factoryKg: 0,
       fieldKg: 0,
       varianceKg: 0,
-      loss: 0,
-      gain: 0,
-      leafQuality: row["Leaf Quality"] || row["leaf quality"] || row["LEAF QUALITY"] || "N/A",
+      leafQuality: [],
     };
 
     map.set(clerkName, {
-      factoryKg: existing.factoryKg + (Number(row["Factory Kg"] || row["factory kg"] || row["FACTORY KG"] || 0) || 0),
-      fieldKg: existing.fieldKg + (Number(row["Field Kg"] || row["field kg"] || row["FIELD KG"] || 0) || 0),
-      varianceKg: existing.varianceKg + (Number(row["Variance Kg"] || row["variance kg"] || row["VARIANCE KG"] || 0) || 0),
-      loss: existing.loss + (Number(row["Loss"] || row["loss"] || row["LOSS"] || 0) || 0),
-      gain: existing.gain + (Number(row["Gain"] || row["gain"] || row["GAIN"] || 0) || 0),
-      leafQuality: existing.leafQuality,
+      factoryKg: existing.factoryKg + factoryKg,
+      fieldKg: existing.fieldKg + fieldKg,
+      varianceKg: existing.varianceKg + varianceKg,
+      leafQuality: [...existing.leafQuality, ...(lcPercent !== 0 ? [lcPercent] : [])],
     });
   });
 
-  return Array.from(map.entries()).map(([name, c]) => ({
-    name,
-    factoryKg: c.factoryKg,
-    fieldKg: c.fieldKg,
-    varianceKg: c.varianceKg,
-    variancePercent: c.fieldKg !== 0 ? (c.varianceKg / c.fieldKg) * 100 : 0,
-    loss: c.loss,
-    gain: c.gain,
-    leafQuality: c.leafQuality,
-  }));
+  return Array.from(map.entries()).map(([name, c]) => {
+    const variancePercent = c.fieldKg !== 0 ? (c.varianceKg / c.fieldKg) * 100 : 0;
+    // Derive gain/loss from variance: positive variance = gain, negative = loss
+    const gain = c.varianceKg > 0 ? c.varianceKg : 0;
+    const loss = c.varianceKg < 0 ? Math.abs(c.varianceKg) : 0;
+    const avgLeafQuality = c.leafQuality.length > 0
+      ? (c.leafQuality.reduce((a, b) => a + b, 0) / c.leafQuality.length)
+      : 0;
+
+    return {
+      name,
+      factoryKg: c.factoryKg,
+      fieldKg: c.fieldKg,
+      varianceKg: c.varianceKg,
+      variancePercent,
+      loss,
+      gain,
+      leafQuality: avgLeafQuality > 0 ? `${avgLeafQuality.toFixed(1)}%` : "N/A",
+    };
+  });
 };
