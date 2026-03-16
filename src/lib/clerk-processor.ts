@@ -71,7 +71,7 @@ export const processExcelData = (raw: any[]): ClerkReport[] => {
     const fieldKg = parseNum(getCol(row, ["Field Kgs", "Field Kg", "field kgs", "FIELD KGS"]));
     const factoryKg = parseNum(getCol(row, ["Factory Kgs", "Factory Kg", "factory kgs", "FACTORY KGS"]));
     const varianceKg = parseNum(getCol(row, ["Var Kgs", "Variance Kg", "var kgs", "VAR KGS"]));
-    const crates = parseNum(getCol(row, ["Crates", "crates", "CRATES"]));
+    const kgPerCrate = parseNum(getCol(row, ["Kgs/Crate", "Kg/Crate", "kgs/crate", "KGS/CRATE"]));
 
     // Skip rows with no meaningful data (empty runs)
     if (fieldKg === 0 && factoryKg === 0) return;
@@ -80,14 +80,14 @@ export const processExcelData = (raw: any[]): ClerkReport[] => {
       factoryKg: 0,
       fieldKg: 0,
       varianceKg: 0,
-      totalCrates: 0,
+      kgPerCrateValues: [] as number[],
     };
 
     map.set(clerkName, {
       factoryKg: existing.factoryKg + factoryKg,
       fieldKg: existing.fieldKg + fieldKg,
       varianceKg: existing.varianceKg + varianceKg,
-      totalCrates: existing.totalCrates + crates,
+      kgPerCrateValues: [...existing.kgPerCrateValues, ...(kgPerCrate > 0 ? [kgPerCrate] : [])],
     });
   });
 
@@ -95,8 +95,11 @@ export const processExcelData = (raw: any[]): ClerkReport[] => {
     const variancePercent = c.fieldKg !== 0 ? (c.varianceKg / c.fieldKg) * 100 : 0;
     const gain = c.varianceKg > 0 ? c.varianceKg : 0;
     const loss = c.varianceKg < 0 ? Math.abs(c.varianceKg) : 0;
-    // LC% = (Factory Kgs / Crates / 20) * 100
-    const leafQuality = c.totalCrates > 0 ? (c.factoryKg / c.totalCrates / 20) * 100 : 0;
+    // LC% = (avg Kg/Crate / 20) * 100
+    const avgKgPerCrate = c.kgPerCrateValues.length > 0
+      ? c.kgPerCrateValues.reduce((a, b) => a + b, 0) / c.kgPerCrateValues.length
+      : 0;
+    const leafQuality = avgKgPerCrate > 0 ? (avgKgPerCrate / 20) * 100 : 0;
 
     return {
       name,
