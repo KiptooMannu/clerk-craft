@@ -41,7 +41,7 @@ const getCol = (row: any, candidates: string[]): any => {
 };
 
 export const processExcelData = (raw: any[]): ClerkReport[] => {
-  const map = new Map<string, { factoryKg: number; fieldKg: number; varianceKg: number; totalCrates: number }>();
+  const map = new Map<string, { factoryKg: number; fieldKg: number; varianceKg: number; kgPerCrateValues: number[] }>();
 
   // Log first row keys for debugging
   if (raw.length > 0) {
