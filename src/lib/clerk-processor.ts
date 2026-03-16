@@ -71,7 +71,7 @@ export const processExcelData = (raw: any[]): ClerkReport[] => {
     const fieldKg = parseNum(getCol(row, ["Field Kgs", "Field Kg", "field kgs", "FIELD KGS"]));
     const factoryKg = parseNum(getCol(row, ["Factory Kgs", "Factory Kg", "factory kgs", "FACTORY KGS"]));
     const varianceKg = parseNum(getCol(row, ["Var Kgs", "Variance Kg", "var kgs", "VAR KGS"]));
-    const lcPercent = parseNum(getCol(row, ["LC %", "LC%", "Leaf Quality", "leaf quality", "lc %"]));
+    const crates = parseNum(getCol(row, ["Crates", "crates", "CRATES"]));
 
     // Skip rows with no meaningful data (empty runs)
     if (fieldKg === 0 && factoryKg === 0) return;
@@ -80,25 +80,23 @@ export const processExcelData = (raw: any[]): ClerkReport[] => {
       factoryKg: 0,
       fieldKg: 0,
       varianceKg: 0,
-      leafQuality: [],
+      totalCrates: 0,
     };
 
     map.set(clerkName, {
       factoryKg: existing.factoryKg + factoryKg,
       fieldKg: existing.fieldKg + fieldKg,
       varianceKg: existing.varianceKg + varianceKg,
-      leafQuality: [...existing.leafQuality, ...(lcPercent !== 0 ? [lcPercent] : [])],
+      totalCrates: existing.totalCrates + crates,
     });
   });
 
   return Array.from(map.entries()).map(([name, c]) => {
     const variancePercent = c.fieldKg !== 0 ? (c.varianceKg / c.fieldKg) * 100 : 0;
-    // Derive gain/loss from variance: positive variance = gain, negative = loss
     const gain = c.varianceKg > 0 ? c.varianceKg : 0;
     const loss = c.varianceKg < 0 ? Math.abs(c.varianceKg) : 0;
-    const avgLeafQuality = c.leafQuality.length > 0
-      ? (c.leafQuality.reduce((a, b) => a + b, 0) / c.leafQuality.length)
-      : 0;
+    // LC% = (Factory Kgs / Crates / 20) * 100
+    const leafQuality = c.totalCrates > 0 ? (c.factoryKg / c.totalCrates / 20) * 100 : 0;
 
     return {
       name,
@@ -108,7 +106,7 @@ export const processExcelData = (raw: any[]): ClerkReport[] => {
       variancePercent,
       loss,
       gain,
-      leafQuality: avgLeafQuality > 0 ? `${avgLeafQuality.toFixed(1)}%` : "N/A",
+      leafQuality: leafQuality > 0 ? `${leafQuality.toFixed(1)}%` : "N/A",
     };
   });
 };
