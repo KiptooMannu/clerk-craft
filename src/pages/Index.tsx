@@ -109,24 +109,66 @@ const Index = () => {
         {data.length > 0 ? (
           <div className="space-y-10">
             {/* Report 1: Full aggregated report */}
-            <DataTable
-              data={data}
-              title="Report 1 — Aggregated Clerk Report"
-              icon={<FileSpreadsheet size={18} className="text-muted-foreground" />}
-              showVariancePercent={true}
-            />
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <span />
+                <button
+                  onClick={() => {
+                    generateReportPDF(data, "Aggregated Clerk Report", true).save("Report_1_Aggregated.pdf");
+                    toast.success("Report 1 PDF downloaded.");
+                  }}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground bg-surface card-shadow rounded-md transition-colors"
+                >
+                  <FileDown size={14} />
+                  Download PDF
+                </button>
+              </div>
+              <DataTable
+                data={data}
+                title="Report 1 — Aggregated Clerk Report"
+                icon={<FileSpreadsheet size={18} className="text-muted-foreground" />}
+                showVariancePercent={true}
+              />
+            </div>
 
-            {/* Report 2: Summary report (same data, no variance %) */}
-            <DataTable
-              data={data}
-              title="Report 2 — Clerk Summary"
-              icon={<Check size={18} className="text-muted-foreground" />}
-              showVariancePercent={false}
-            />
+            {/* Report 2: Summary report */}
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <span />
+                <button
+                  onClick={() => {
+                    generateReportPDF(data, "Clerk Summary", false).save("Report_2_Summary.pdf");
+                    toast.success("Report 2 PDF downloaded.");
+                  }}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground bg-surface card-shadow rounded-md transition-colors"
+                >
+                  <FileDown size={14} />
+                  Download PDF
+                </button>
+              </div>
+              <DataTable
+                data={data}
+                title="Report 2 — Clerk Summary"
+                icon={<Check size={18} className="text-muted-foreground" />}
+                showVariancePercent={false}
+              />
+            </div>
 
             {/* Performance Summaries */}
             <div>
-              <h2 className="text-sm font-semibold tracking-tight text-foreground mb-4">Performance Summary</h2>
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-sm font-semibold tracking-tight text-foreground">Performance Summary</h2>
+                <button
+                  onClick={() => {
+                    generatePerformancePDF(gainLeaders, lossWatchlist, highVariance, leafQualityList).save("Performance_Summary.pdf");
+                    toast.success("Performance Summary PDF downloaded.");
+                  }}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground bg-surface card-shadow rounded-md transition-colors"
+                >
+                  <FileDown size={14} />
+                  Download PDF
+                </button>
+              </div>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 <PerformanceCard
                   title="Gain Leaders"
