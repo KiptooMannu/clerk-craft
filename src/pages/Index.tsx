@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from "react";
 import * as XLSX from "xlsx";
-import { Download, Upload, FileSpreadsheet, TrendingUp, TrendingDown, Activity, Leaf, Check } from "lucide-react";
+import { Download, Upload, FileSpreadsheet, TrendingUp, TrendingDown, Activity, Leaf, Check, FileDown } from "lucide-react";
 import { processExcelData, type ClerkReport } from "@/lib/clerk-processor";
 import DataTable from "@/components/DataTable";
 import PerformanceCard from "@/components/PerformanceCard";
