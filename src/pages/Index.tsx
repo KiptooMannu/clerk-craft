@@ -4,44 +4,71 @@ import { Download, Upload, FileSpreadsheet, TrendingUp, TrendingDown, Activity, 
 import { processExcelData, type ClerkReport } from "@/lib/clerk-processor";
 import DataTable from "@/components/DataTable";
 import PerformanceCard from "@/components/PerformanceCard";
+import WeeklySummaryTable, { type DailyReport } from "@/components/WeeklySummaryTable";
 import { toast } from "sonner";
 import { generateReportPDF, generatePerformancePDF } from "@/lib/pdf-generator";
 
 const Index = () => {
   const [data, setData] = useState<ClerkReport[]>([]);
+  const [dailyReports, setDailyReports] = useState<DailyReport[]>([]);
   const [isProcessing, setIsProcessing] = useState(false);
   const [fileName, setFileName] = useState("");
 
   const handleFileUpload = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
 
     setIsProcessing(true);
-    setFileName(file.name);
+    if (files.length === 1) {
+      setFileName(files[0].name);
+    } else {
+      setFileName(`${files.length} files`);
+    }
 
-    const reader = new FileReader();
-    reader.onload = (evt) => {
-      try {
-        const bstr = evt.target?.result;
-        const wb = XLSX.read(bstr, { type: "binary" });
-        const ws = wb.Sheets[wb.SheetNames[0]];
-        const rawData = XLSX.utils.sheet_to_json(ws) as any[];
+    const allRawData: any[] = [];
+    const newDailyReports: DailyReport[] = [];
+    let processedCount = 0;
 
-        if (rawData.length === 0) {
-          toast.error("The uploaded file contains no data rows.");
-          setIsProcessing(false);
-          return;
+    Array.from(files).forEach((file: any) => {
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        try {
+          const bstr = evt.target?.result;
+          const wb = XLSX.read(bstr, { type: "binary" });
+          const ws = wb.Sheets[wb.SheetNames[0]];
+          const rawData = XLSX.utils.sheet_to_json(ws) as any[];
+
+          allRawData.push(...rawData);
+
+          const dailyProcessed = processExcelData(rawData);
+          newDailyReports.push({
+            fileName: file.name,
+            data: dailyProcessed
+          });
+        } catch {
+          toast.error(`Invalid file format for ${file.name}.`);
         }
 
-        const processed = processExcelData(rawData);
-        setData(processed);
-        toast.success(`Processed ${rawData.length} rows into ${processed.length} clerk records.`);
-      } catch {
-        toast.error("Invalid file format. Please upload a valid .xlsx file.");
-      }
-      setIsProcessing(false);
-    };
-    reader.readAsBinaryString(file);
+        processedCount++;
+        if (processedCount === files.length) {
+          if (allRawData.length === 0) {
+            toast.error("The uploaded files contain no data rows.");
+            setIsProcessing(false);
+            return;
+          }
+
+          const processed = processExcelData(allRawData);
+          setData(processed);
+          
+          newDailyReports.sort((a, b) => a.fileName.localeCompare(b.fileName));
+          setDailyReports(newDailyReports);
+          
+          toast.success(`Processed ${allRawData.length} rows into ${processed.length} clerk records.`);
+          setIsProcessing(false);
+        }
+      };
+      reader.readAsBinaryString(file);
+    });
   }, []);
 
   const exportToExcel = useCallback(() => {
@@ -89,6 +116,7 @@ const Index = () => {
               <input
                 type="file"
                 className="hidden"
+                multiple
                 onChange={handleFileUpload}
                 accept=".xlsx,.xls"
                 disabled={isProcessing}
@@ -202,6 +230,36 @@ const Index = () => {
                 />
               </div>
             </div>
+
+            {/* Weekly Summary Tables (Only show if multiple files) */}
+            {dailyReports.length > 1 && (
+              <div className="space-y-10 pt-8 border-t border-border mt-10">
+                <div>
+                  <h2 className="text-xl font-semibold tracking-tight text-foreground mb-6">Weekly Progress Reports</h2>
+                </div>
+
+                <WeeklySummaryTable
+                  title="Table 1 — Gain / Loss Summary"
+                  metric="varianceKg"
+                  dailyReports={dailyReports}
+                  icon={<TrendingUp size={18} className="text-muted-foreground" />}
+                />
+
+                <WeeklySummaryTable
+                  title="Table 2 — Factory Kg Summary"
+                  metric="factoryKg"
+                  dailyReports={dailyReports}
+                  icon={<Activity size={18} className="text-muted-foreground" />}
+                />
+
+                <WeeklySummaryTable
+                  title="Table 3 — Variance % Summary"
+                  metric="variancePercentStr"
+                  dailyReports={dailyReports}
+                  icon={<Activity size={18} className="text-muted-foreground" />}
+                />
+              </div>
+            )}
           </div>
         ) : (
           /* Empty State */
